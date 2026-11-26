@@ -1,0 +1,22 @@
+FROM node:20-slim
+
+# Installation des outils indispensables (git, bash et compilation C++ pour SQLite)
+RUN apt-get update && apt-get install -y git bash python3 make g++ && rm -rf /var/lib/apt/lists/*
+
+# Installation de Claude Code et de l'interface web CloudCLI
+RUN npm install -g @anthropic-ai/claude-code @cloudcli-ai/cloudcli
+
+# Clonage et construction directe de FreeLLMAPI depuis GitHub
+WORKDIR /app
+RUN git clone https://github.com/tashfeenahmed/freellmapi.git /app/freellmapi && \
+    cd /app/freellmapi && \
+    npm install && \
+    npm run build
+
+# Création du dossier de travail pour vos projets
+RUN mkdir -p /workspace
+
+# Script de démarrage : lance FreeLLMAPI en arrière-plan, puis CloudCLI sur le port de Render
+RUN printf '#!/bin/bash\ncd /app/freellmapi && npm start &\nsleep 8\nexport ANTHROPIC_BASE_URL="http://127.0.0.1:3001"\nexport ANTHROPIC_API_KEY="freellmapi-local"\ncd /workspace && npx @cloudcli-ai/cloudcli --host 0.0.0.0 --port ${PORT:-10000}\n' > /app/start.sh && chmod +x /app/start.sh
+
+CMD ["/app/start.sh"]
